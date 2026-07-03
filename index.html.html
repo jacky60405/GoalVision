@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GoalVision｜世界盃・五大聯賽即時追蹤</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+TC:wght@400;500;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --pitch-dark:#0B2A1F;
+    --stand-black:#101514;
+    --panel:#132A20;
+    --chalk:#EDEAE0;
+    --chalk-dim:#A9B3AC;
+    --floodlight:#F2B705;
+    --turf:#1F9D5C;
+    --card-red:#D6483F;
+    --line:rgba(237,234,224,0.12);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:var(--pitch-dark);
+    color:var(--chalk);
+    font-family:'Noto Sans TC', sans-serif;
+    background-image:
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 1px, transparent 1px, transparent 80px),
+      radial-gradient(circle at 50% -10%, rgba(31,157,92,0.25), transparent 55%);
+  }
+  a{color:inherit; text-decoration:none;}
+  .wrap{max-width:1180px; margin:0 auto; padding:0 24px;}
+  button{font-family:inherit; cursor:pointer;}
+
+  /* ===== Header ===== */
+  header{
+    position:sticky; top:0; z-index:50;
+    background:rgba(11,42,31,0.92);
+    backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);
+  }
+  .nav{display:flex; align-items:center; justify-content:space-between; height:68px;}
+  .logo{
+    font-family:'Bebas Neue', sans-serif;
+    font-size:30px; letter-spacing:2px; color:var(--chalk);
+    display:flex; align-items:center; gap:8px;
+  }
+  .logo .dot{width:10px; height:10px; border-radius:50%; background:var(--floodlight); box-shadow:0 0 12px var(--floodlight);}
+  .navlinks{display:flex; align-items:center; gap:28px; font-size:15px; font-weight:500; color:var(--chalk-dim);}
+  .navlinks a{position:relative; padding:6px 0; transition:color .2s;}
+  .navlinks a:hover, .navlinks a:focus-visible{color:var(--floodlight); outline:none;}
+  .navlinks a::after{content:''; position:absolute; left:0; bottom:0; width:0; height:2px; background:var(--floodlight); transition:width .25s;}
+  .navlinks a:hover::after{width:100%;}
+  .gear{
+    background:none; border:1px solid var(--line); color:var(--chalk-dim);
+    width:36px; height:36px; border-radius:8px; font-size:16px;
+    display:flex; align-items:center; justify-content:center; transition:border-color .2s, color .2s;
+  }
+  .gear:hover{border-color:var(--floodlight); color:var(--floodlight);}
+
+  /* ===== Settings panel ===== */
+  .settings-backdrop{
+    display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:100;
+    align-items:flex-start; justify-content:center; padding-top:100px;
+  }
+  .settings-backdrop.open{display:flex;}
+  .settings-card{
+    background:var(--panel); border:1px solid var(--line); border-radius:12px;
+    padding:26px; width:100%; max-width:440px;
+  }
+  .settings-card h3{font-family:'Bebas Neue',sans-serif; font-size:22px; letter-spacing:1px; margin-bottom:6px;}
+  .settings-card p{font-size:12.5px; color:var(--chalk-dim); line-height:1.7; margin-bottom:14px;}
+  .settings-card label{font-size:12px; color:var(--chalk-dim); display:block; margin-bottom:6px;}
+  .settings-card input{
+    width:100%; background:var(--stand-black); border:1px solid var(--line); color:var(--chalk);
+    padding:10px 12px; border-radius:6px; font-size:13px; font-family:'Space Mono',monospace; margin-bottom:14px;
+  }
+  .settings-card input:focus{outline:none; border-color:var(--floodlight);}
+  .settings-actions{display:flex; gap:10px;}
+  .btn{
+    padding:10px 16px; border-radius:6px; font-size:13px; font-weight:700; border:1px solid var(--line);
+    background:transparent; color:var(--chalk);
+  }
+  .btn.primary{background:var(--floodlight); color:var(--stand-black); border-color:var(--floodlight);}
+  .btn:hover{border-color:var(--floodlight);}
+  .settings-card a.link{color:var(--turf); font-size:12px; text-decoration:underline;}
+
+  /* ===== Scoreboard ticker ===== */
+  .ticker-outer{background:var(--stand-black); border-bottom:1px solid var(--line); overflow:hidden; min-height:48px;}
+  .ticker-track{display:flex; width:max-content;}
+  .ticker-track.animate{animation:scroll 42s linear infinite;}
+  .ticker-outer:hover .ticker-track{animation-play-state:paused;}
+  @keyframes scroll{from{transform:translateX(0);} to{transform:translateX(-50%);}}
+  .tick{
+    display:flex; align-items:center; gap:14px;
+    padding:14px 28px; border-right:1px solid var(--line);
+    font-family:'Space Mono', monospace; font-size:14px; white-space:nowrap;
+  }
+  .tick .comp{color:var(--chalk-dim); font-size:11px; letter-spacing:1px;}
+  .tick .live{
+    color:var(--card-red); font-weight:700; font-size:11px;
+    padding:2px 6px; border:1px solid var(--card-red); border-radius:3px;
+    animation:pulse 1.6s ease-in-out infinite;
+  }
+  .tick .ft{color:var(--chalk-dim); font-size:11px; padding:2px 6px; border:1px solid var(--line); border-radius:3px;}
+  .tick .upcoming{color:var(--turf); font-size:11px; padding:2px 6px; border:1px solid var(--turf); border-radius:3px;}
+  .tick .score{color:var(--floodlight); font-weight:700; font-size:16px;}
+  @keyframes pulse{0%,100%{opacity:1;} 50%{opacity:.35;}}
+  .ticker-msg{padding:14px 28px; font-size:13px; color:var(--chalk-dim);}
+
+  /* ===== Hero ===== */
+  .hero{padding:64px 0 40px; border-bottom:1px solid var(--line);}
+  .hero-eyebrow{
+    font-family:'Space Mono', monospace; font-size:12px; letter-spacing:3px;
+    color:var(--turf); text-transform:uppercase; margin-bottom:14px;
+  }
+  .hero h1{
+    font-family:'Bebas Neue', sans-serif;
+    font-size:clamp(40px, 7vw, 78px);
+    line-height:1.02; letter-spacing:1px; color:var(--chalk);
+    max-width:780px;
+  }
+  .hero h1 span{color:var(--floodlight);}
+  .hero p{margin-top:18px; max-width:560px; color:var(--chalk-dim); font-size:16px; line-height:1.8;}
+
+  /* ===== Layout ===== */
+  .layout{display:grid; grid-template-columns:1fr 340px; gap:40px; padding:56px 0 100px; align-items:start;}
+  @media (max-width:900px){ .layout{grid-template-columns:1fr;} }
+
+  .section-title{display:flex; align-items:baseline; gap:12px; margin-bottom:24px;}
+  .section-title h2{font-family:'Bebas Neue', sans-serif; font-size:28px; letter-spacing:1px;}
+  .section-title .num{font-family:'Space Mono', monospace; font-size:12px; color:var(--turf);}
+  .section-title::after{content:''; flex:1; height:1px; background:var(--line);}
+
+  .state-box{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    padding:24px; font-size:13px; color:var(--chalk-dim); line-height:1.8;
+  }
+  .state-box .btn{margin-top:12px;}
+
+  /* World Cup */
+  #worldcup{margin-bottom:64px;}
+  .wc-grid{display:grid; grid-template-columns:1fr 1fr; gap:20px;}
+  @media (max-width:640px){ .wc-grid{grid-template-columns:1fr;} }
+  .wc-col{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:20px;}
+  .wc-col h4{font-family:'Space Mono',monospace; font-size:11px; letter-spacing:1px; color:var(--floodlight); margin-bottom:14px; text-transform:uppercase;}
+  .wc-match{display:flex; align-items:center; justify-content:space-between; padding:10px 0; border-top:1px solid var(--line); font-size:13px;}
+  .wc-match:first-of-type{border-top:none;}
+  .wc-match .teams{display:flex; flex-direction:column; gap:2px;}
+  .wc-match .vs{color:var(--chalk-dim); font-size:11px;}
+  .wc-match .score{font-family:'Space Mono',monospace; color:var(--floodlight); font-weight:700; font-size:15px;}
+  .wc-match .time{font-family:'Space Mono',monospace; color:var(--chalk-dim); font-size:12px;}
+
+  /* Standings */
+  #standings{margin-bottom:64px;}
+  .league-tabs{display:flex; gap:8px; margin-bottom:18px; flex-wrap:wrap;}
+  .league-tab{
+    padding:8px 14px; border-radius:20px; border:1px solid var(--line); background:transparent;
+    color:var(--chalk-dim); font-size:13px; font-weight:500; transition:.2s;
+  }
+  .league-tab.active{background:var(--floodlight); color:var(--stand-black); border-color:var(--floodlight); font-weight:700;}
+  .league-tab:hover:not(.active){border-color:var(--floodlight); color:var(--floodlight);}
+  .standings-box{background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden;}
+  table{width:100%; border-collapse:collapse; font-size:14px;}
+  thead th{
+    text-align:left; padding:12px 14px; font-size:11px; letter-spacing:1px;
+    color:var(--chalk-dim); font-weight:500; border-bottom:1px solid var(--line);
+    font-family:'Space Mono', monospace;
+  }
+  tbody td{padding:12px 14px; border-bottom:1px solid var(--line);}
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr:hover{background:rgba(242,183,5,0.05);}
+  td.rank{font-family:'Space Mono', monospace; color:var(--chalk-dim); width:28px;}
+  td.team{font-weight:700; display:flex; align-items:center; gap:8px;}
+  td.team img{width:18px; height:18px; object-fit:contain;}
+  td.num{font-family:'Space Mono', monospace; text-align:center; color:var(--chalk-dim);}
+  td.pts{font-family:'Space Mono', monospace; text-align:center; color:var(--floodlight); font-weight:700;}
+
+  /* News */
+  #news .news-list{display:flex; flex-direction:column; gap:2px;}
+  .news-item{
+    display:flex; justify-content:space-between; gap:16px; align-items:baseline;
+    padding:14px 4px; border-bottom:1px solid var(--line); transition:padding-left .2s;
+  }
+  .news-item:hover{padding-left:10px; border-color:var(--floodlight);}
+  .news-item .headline{font-size:14px; font-weight:500;}
+  .news-item .meta{font-size:11px; color:var(--chalk-dim); font-family:'Space Mono',monospace; white-space:nowrap;}
+
+  /* ===== Odds sidebar ===== */
+  .odds-panel{
+    position:sticky; top:120px;
+    background:var(--stand-black);
+    border:1px solid var(--line); border-radius:10px;
+    padding:22px;
+    background-image:repeating-linear-gradient(180deg, transparent 0 39px, rgba(237,234,224,0.03) 39px 40px);
+  }
+  .odds-panel h2{font-family:'Bebas Neue', sans-serif; font-size:24px; letter-spacing:1px; margin-bottom:4px;}
+  .odds-sub{font-size:11px; color:var(--card-red); margin-bottom:18px; font-weight:700;}
+  .odds-match{border-top:1px dashed var(--line); padding:16px 0;}
+  .odds-match:first-of-type{border-top:none; padding-top:0;}
+  .odds-teams{display:flex; justify-content:space-between; font-size:13px; font-weight:700; margin-bottom:10px;}
+  .odds-teams span:last-child{color:var(--chalk-dim); font-weight:400;}
+  .odds-row{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;}
+  .odds-cell{background:rgba(237,234,224,0.04); border:1px solid var(--line); border-radius:6px; text-align:center; padding:8px 4px;}
+  .odds-cell .lbl{display:block; font-size:10px; color:var(--chalk-dim); margin-bottom:4px;}
+  .odds-cell .val{font-family:'Space Mono', monospace; font-size:15px; font-weight:700; color:var(--floodlight);}
+  .odds-note{margin-top:18px; padding-top:14px; border-top:1px solid var(--line); font-size:11px; line-height:1.8; color:var(--chalk-dim);}
+
+  footer{border-top:1px solid var(--line); padding:32px 0; text-align:center; color:var(--chalk-dim); font-size:12px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <div class="logo"><span class="dot"></span>GOAL<span style="color:var(--floodlight)">VISION</span></div>
+    <nav class="navlinks">
+      <a href="#news">新聞</a>
+      <a href="#worldcup">世界盃</a>
+      <a href="#standings">積分榜</a>
+      <a href="#odds">賠率</a>
+      <button class="gear" id="settingsBtn" title="資料源設定" aria-label="資料源設定">⚙</button>
+    </nav>
+  </div>
+</header>
+
+<div class="settings-backdrop" id="settingsBackdrop">
+  <div class="settings-card">
+    <h3>資料源設定</h3>
+    <p>
+      比分／積分榜資料來自 <strong>football-data.org</strong> 的免費 API，涵蓋世界盃與五大聯賽。免費金鑰請至
+      <a class="link" href="https://www.football-data.org/client/register" target="_blank" rel="noopener">football-data.org/client/register</a>
+      申請（免費、約 1 分鐘)。金鑰只會存在你瀏覽器本機(localStorage)，不會上傳到任何伺服器；但因為這是純前端單一檔案，金鑰會出現在頁面原始碼中，請勿使用需要保密的正式金鑰。
+    </p>
+    <label for="tokenInput">football-data.org API Token</label>
+    <input id="tokenInput" type="text" placeholder="貼上你的 API Token">
+    <div class="settings-actions">
+      <button class="btn primary" id="saveTokenBtn">儲存並載入資料</button>
+      <button class="btn" id="closeSettingsBtn">關閉</button>
+    </div>
+  </div>
+</div>
+
+<div class="ticker-outer" id="scores">
+  <div class="ticker-track" id="tickerTrack"><div class="ticker-msg">正在載入即時賽況…</div></div>
+</div>
+
+<section class="hero">
+  <div class="wrap">
+    <div class="hero-eyebrow">// 2026 世界盃・五大聯賽即時追蹤</div>
+    <h1>每一顆進球，<br>都在這裡<span>被看見</span>。</h1>
+    <p>GoalVision 串接 football-data.org 真實賽事資料與 Google 新聞即時足球快訊，聚焦 2026 世界盃戰況與五大聯賽積分榜。</p>
+  </div>
+</section>
+
+<div class="wrap layout">
+  <main>
+    <div id="news">
+      <div class="section-title"><span class="num">01</span><h2>足球新聞</h2></div>
+      <div id="newsBody"><div class="state-box">正在載入最新新聞…</div></div>
+    </div>
+
+    <div id="worldcup">
+      <div class="section-title"><span class="num">02</span><h2>2026 世界盃戰況</h2></div>
+      <div id="worldcupBody"><div class="state-box">正在載入世界盃賽況…</div></div>
+    </div>
+
+    <div id="standings">
+      <div class="section-title"><span class="num">03</span><h2>五大聯賽積分榜</h2></div>
+      <div class="league-tabs" id="leagueTabs"></div>
+      <div id="standingsBody"><div class="state-box">請先於右上角 ⚙ 設定資料源金鑰</div></div>
+    </div>
+  </main>
+
+  <aside id="odds">
+    <div class="odds-panel">
+      <h2>參考賠率</h2>
+      <div class="odds-sub">⚠ 示範資料・非即時報價</div>
+      <div id="oddsList"></div>
+      <div class="odds-note">
+        目前沒有可免費、合法取得足球即時賠率的公開資料源（正規賠率 API 多為付費授權），此區塊資料為示範用途，非真實報價，僅供介面參考，不構成投注建議。實際請以合法運彩平台公告為準，未滿 20 歲不得投注，請理性參與。
+      </div>
+    </div>
+  </aside>
+</div>
+
+<footer class="wrap">GoalVision © 2026 ・ 比分／積分榜由 football-data.org 提供・新聞由 Google 新聞 RSS 提供・賠率為示範內容</footer>
+
+<script>
+  // ================= CONFIG =================
+  const LEAGUES = [
+    {code:'PL',  name:'英超'},
+    {code:'PD',  name:'西甲'},
+    {code:'BL1', name:'德甲'},
+    {code:'SA',  name:'義甲'},
+    {code:'FL1', name:'法甲'},
+  ];
+  const WC_CODE = 'WC';
+  const FD_BASE = 'https://api.football-data.org/v4';
+  const NEWS_QUERY = encodeURIComponent('足球');
+  const NEWS_RSS = `https://news.google.com/rss/search?q=${NEWS_QUERY}&hl=zh-TW&gl=TW&ceid=TW:zh-Hant`;
+  const RSS2JSON = 'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(NEWS_RSS);
+
+  const state = {
+    token: localStorage.getItem('goalvision_fd_token') || '',
+    matchesCache: {},
+    standingsCache: {},
+    activeLeague: 'PL',
+  };
+
+  // ================= Settings panel =================
+  const backdrop = document.getElementById('settingsBackdrop');
+  document.getElementById('settingsBtn').onclick = () => {
+    document.getElementById('tokenInput').value = state.token;
+    backdrop.classList.add('open');
+  };
+  document.getElementById('closeSettingsBtn').onclick = () => backdrop.classList.remove('open');
+  backdrop.onclick = (e) => { if (e.target === backdrop) backdrop.classList.remove('open'); };
+  document.getElementById('saveTokenBtn').onclick = () => {
+    const val = document.getElementById('tokenInput').value.trim();
+    state.token = val;
+    localStorage.setItem('goalvision_fd_token', val);
+    backdrop.classList.remove('open');
+    state.matchesCache = {};
+    state.standingsCache = {};
+    initData();
+  };
+
+  // ================= Helpers =================
+  function fmtDate(iso){
+    const d = new Date(iso);
+    return d.toLocaleString('zh-TW', {month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit'});
+  }
+  function timeAgo(iso){
+    const diffMin = Math.round((Date.now() - new Date(iso).getTime())/60000);
+    if (diffMin < 60) return `${diffMin} 分鐘前`;
+    const diffH = Math.round(diffMin/60);
+    if (diffH < 24) return `${diffH} 小時前`;
+    return `${Math.round(diffH/24)} 天前`;
+  }
+  async function fdFetch(path){
+    if (!state.token) throw new Error('NO_TOKEN');
+    const res = await fetch(FD_BASE + path, { headers: { 'X-Auth-Token': state.token } });
+    if (!res.ok) {
+      if (res.status === 429) throw new Error('RATE_LIMIT');
+      if (res.status === 403 || res.status === 401) throw new Error('BAD_TOKEN');
+      throw new Error('FETCH_FAIL');
+    }
+    return res.json();
+  }
+  function noTokenBox(action){
+    return `<div class="state-box">尚未設定 football-data.org API 金鑰。<br>請點右上角 ⚙ 設定，貼上免費金鑰以載入${action}。
+      <div><button class="btn primary" onclick="document.getElementById('settingsBtn').click()">前往設定</button></div></div>`;
+  }
+  function errorBox(msg, retryFn){
+    return `<div class="state-box">${msg}<div><button class="btn" onclick="(${retryFn})()">重試</button></div></div>`;
+  }
+
+  // ================= Ticker (matches across WC + 5 leagues, ±1~2 day window) =================
+  async function loadTicker(){
+    const track = document.getElementById('tickerTrack');
+    if (!state.token){ track.innerHTML = `<div class="ticker-msg">尚未設定資料源金鑰，點右上角 ⚙ 開始載入即時賽況</div>`; return; }
+    try{
+      const today = new Date();
+      const from = new Date(today); from.setDate(from.getDate()-1);
+      const to = new Date(today); to.setDate(to.getDate()+2);
+      const df = from.toISOString().slice(0,10), dt = to.toISOString().slice(0,10);
+      const codes = [WC_CODE, ...LEAGUES.map(l=>l.code)];
+      const results = await Promise.allSettled(codes.map(c => fdFetch(`/competitions/${c}/matches?dateFrom=${df}&dateTo=${dt}`)));
+      let all = [];
+      results.forEach((r, i) => {
+        if (r.status === 'fulfilled' && r.value.matches){
+          state.matchesCache[codes[i]] = r.value.matches;
+          all = all.concat(r.value.matches.map(m => ({...m, _compCode: codes[i]})));
+        }
+      });
+      all.sort((a,b) => new Date(a.utcDate) - new Date(b.utcDate));
+      if (all.length === 0){ track.innerHTML = `<div class="ticker-msg">目前查無近期賽事資料</div>`; return; }
+      const html = all.map(m => tickHTML(m)).join('');
+      track.innerHTML = html + html;
+      track.classList.add('animate');
+    }catch(e){
+      track.innerHTML = `<div class="ticker-msg">賽況載入失敗（${e.message === 'BAD_TOKEN' ? '金鑰無效' : e.message === 'RATE_LIMIT' ? '請求過於頻繁' : '連線問題'}），請確認 ⚙ 設定中的金鑰</div>`;
+    }
+  }
+  function compName(code){
+    if (code === WC_CODE) return '世界盃';
+    const l = LEAGUES.find(x=>x.code===code);
+    return l ? l.name : code;
+  }
+  function tickHTML(m){
+    const live = ['IN_PLAY','PAUSED'].includes(m.status);
+    const finished = m.status === 'FINISHED';
+    const hs = m.score?.fullTime?.home ?? m.score?.halfTime?.home ?? '-';
+    const as = m.score?.fullTime?.away ?? m.score?.halfTime?.away ?? '-';
+    return `<div class="tick">
+      <span class="comp">${compName(m._compCode)}</span>
+      <span>${m.homeTeam?.shortName || m.homeTeam?.name || '?'}</span>
+      ${live || finished ? `<span class="score">${hs} – ${as}</span>` : `<span class="score" style="color:var(--chalk-dim)">vs</span>`}
+      <span>${m.awayTeam?.shortName || m.awayTeam?.name || '?'}</span>
+      ${live ? `<span class="live">LIVE ${m.minute ? m.minute+"'" : ''}</span>` : finished ? `<span class="ft">FT</span>` : `<span class="upcoming">${fmtDate(m.utcDate)}</span>`}
+    </div>`;
+  }
+
+  // ================= World Cup section =================
+  async function loadWorldCup(){
+    const body = document.getElementById('worldcupBody');
+    if (!state.token){ body.innerHTML = noTokenBox('世界盃賽況'); return; }
+    try{
+      let matches = state.matchesCache[WC_CODE];
+      if (!matches){
+        const data = await fdFetch(`/competitions/${WC_CODE}/matches`);
+        matches = data.matches || [];
+      }
+      const finished = matches.filter(m => m.status === 'FINISHED')
+        .sort((a,b) => new Date(b.utcDate) - new Date(a.utcDate)).slice(0,8);
+      const upcoming = matches.filter(m => ['SCHEDULED','TIMED'].includes(m.status))
+        .sort((a,b) => new Date(a.utcDate) - new Date(b.utcDate)).slice(0,8);
+      const live = matches.filter(m => ['IN_PLAY','PAUSED'].includes(m.status));
+
+      const renderMatch = (m, showScore) => `
+        <div class="wc-match">
+          <div class="teams">
+            <span>${m.homeTeam?.name || '待定'} <span class="vs">vs</span> ${m.awayTeam?.name || '待定'}</span>
+          </div>
+          ${showScore
+            ? `<span class="score">${m.score?.fullTime?.home ?? '-'} – ${m.score?.fullTime?.away ?? '-'}</span>`
+            : `<span class="time">${fmtDate(m.utcDate)}</span>`}
+        </div>`;
+
+      body.innerHTML = `
+        ${live.length ? `<div class="wc-col" style="margin-bottom:20px;"><h4>🔴 進行中</h4>${live.map(m=>renderMatch(m,true)).join('')}</div>` : ''}
+        <div class="wc-grid">
+          <div class="wc-col"><h4>近期戰果</h4>${finished.length ? finished.map(m=>renderMatch(m,true)).join('') : '<div class="wc-match">暫無資料</div>'}</div>
+          <div class="wc-col"><h4>即將登場</h4>${upcoming.length ? upcoming.map(m=>renderMatch(m,false)).join('') : '<div class="wc-match">暫無資料</div>'}</div>
+        </div>`;
+    }catch(e){
+      body.innerHTML = errorBox('世界盃資料載入失敗，' + (e.message==='BAD_TOKEN' ? '請確認金鑰是否正確。' : '請稍後再試。'), 'loadWorldCup');
+    }
+  }
+
+  // ================= Standings =================
+  function renderTabs(){
+    const tabs = document.getElementById('leagueTabs');
+    tabs.innerHTML = LEAGUES.map(l => `<button class="league-tab ${l.code===state.activeLeague?'active':''}" data-code="${l.code}">${l.name}</button>`).join('');
+    tabs.querySelectorAll('.league-tab').forEach(btn => {
+      btn.onclick = () => { state.activeLeague = btn.dataset.code; renderTabs(); loadStandings(btn.dataset.code); };
+    });
+  }
+  async function loadStandings(code){
+    const body = document.getElementById('standingsBody');
+    if (!state.token){ body.innerHTML = noTokenBox('積分榜'); return; }
+    body.innerHTML = `<div class="state-box">正在載入 ${compName(code)} 積分榜…</div>`;
+    try{
+      let table = state.standingsCache[code];
+      if (!table){
+        const data = await fdFetch(`/competitions/${code}/standings`);
+        const total = (data.standings || []).find(s => s.type === 'TOTAL') || data.standings?.[0];
+        table = total ? total.table : [];
+        state.standingsCache[code] = table;
+      }
+      if (!table.length){ body.innerHTML = `<div class="state-box">目前查無積分榜資料</div>`; return; }
+      body.innerHTML = `
+        <div class="standings-box">
+          <table>
+            <thead><tr><th>#</th><th>球隊</th><th style="text-align:center">賽</th><th style="text-align:center">勝</th><th style="text-align:center">和</th><th style="text-align:center">負</th><th style="text-align:center">淨</th><th style="text-align:center">分</th></tr></thead>
+            <tbody>
+              ${table.map(row => `
+                <tr>
+                  <td class="rank">${row.position}</td>
+                  <td class="team">${row.team.crest ? `<img src="${row.team.crest}" alt="">` : ''}${row.team.shortName || row.team.name}</td>
+                  <td class="num">${row.playedGames}</td>
+                  <td class="num">${row.won}</td>
+                  <td class="num">${row.draw}</td>
+                  <td class="num">${row.lost}</td>
+                  <td class="num">${row.goalDifference > 0 ? '+' : ''}${row.goalDifference}</td>
+                  <td class="pts">${row.points}</td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+    }catch(e){
+      body.innerHTML = errorBox('積分榜載入失敗，' + (e.message==='BAD_TOKEN' ? '請確認金鑰是否正確。' : e.message==='RATE_LIMIT' ? '請求過於頻繁，稍後再試。' : '請稍後再試。'), `()=>loadStandings('${code}')`);
+    }
+  }
+
+  // ================= News (Google News RSS via rss2json, no key required for light use) =================
+  async function loadNews(){
+    const body = document.getElementById('newsBody');
+    try{
+      const res = await fetch(RSS2JSON);
+      const data = await res.json();
+      if (data.status !== 'ok' || !data.items?.length){ throw new Error('EMPTY'); }
+      const items = data.items.slice(0, 10);
+      body.innerHTML = `<div class="news-list">${items.map(it => `
+        <a class="news-item" href="${it.link}" target="_blank" rel="noopener">
+          <span class="headline">${it.title}</span>
+          <span class="meta">${timeAgo(it.pubDate)}</span>
+        </a>`).join('')}</div>`;
+    }catch(e){
+      body.innerHTML = `<div class="state-box">新聞載入失敗（新聞來源目前無法連線），請稍後重新整理頁面。
+        <div><button class="btn" onclick="loadNews()">重試</button></div></div>`;
+    }
+  }
+
+  // ================= Odds (demo data — see note in panel) =================
+  const oddsDemo = [
+    {home:'阿根廷', away:'維德角', comp:'世界盃 16強', h:1.35, d:4.80, a:8.50},
+    {home:'西班牙', away:'葡萄牙/克羅埃西亞勝方', comp:'世界盃 16強', h:1.90, d:3.60, a:4.10},
+    {home:'皇家馬德里', away:'巴塞隆納', comp:'西甲', h:2.30, d:3.40, a:2.95},
+    {home:'拜仁慕尼黑', away:'多特蒙德', comp:'德甲', h:1.55, d:4.10, a:5.80},
+  ];
+  function renderOdds(){
+    document.getElementById('oddsList').innerHTML = oddsDemo.map(o => `
+      <div class="odds-match">
+        <div class="odds-teams"><span>${o.home} vs ${o.away}</span><span>${o.comp}</span></div>
+        <div class="odds-row">
+          <div class="odds-cell"><span class="lbl">主勝</span><span class="val">${o.h.toFixed(2)}</span></div>
+          <div class="odds-cell"><span class="lbl">和局</span><span class="val">${o.d.toFixed(2)}</span></div>
+          <div class="odds-cell"><span class="lbl">客勝</span><span class="val">${o.a.toFixed(2)}</span></div>
+        </div>
+      </div>`).join('');
+  }
+
+  // ================= Init =================
+  function initData(){
+    loadTicker();
+    loadWorldCup();
+    renderTabs();
+    loadStandings(state.activeLeague);
+  }
+  renderOdds();
+  loadNews();
+  initData();
+  if (!state.token) document.getElementById('settingsBtn').click();
+</script>
+</body>
+</html>

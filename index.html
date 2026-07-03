@@ -230,7 +230,7 @@
     <p>
       比分／積分榜資料來自 <strong>football-data.org</strong> 的免費 API，涵蓋世界盃與五大聯賽。免費金鑰請至
       <a class="link" href="https://www.football-data.org/client/register" target="_blank" rel="noopener">football-data.org/client/register</a>
-      申請（免費、約 1 分鐘)。金鑰只會存在你瀏覽器本機(localStorage)，不會上傳到任何伺服器；但因為這是純前端單一檔案，金鑰會出現在頁面原始碼中，請勿使用需要保密的正式金鑰。
+      申請（免費、約 1 分鐘)。金鑰只會存在你瀏覽器本機(localStorage)；但因為 football-data.org 免費方案不允許正式網域直接呼叫，本頁會透過公開的 CORS 中繼服務(corsproxy.io)轉發請求，金鑰會經過該第三方服務。這是免費金鑰可接受的取捨，但請勿在此填入需要保密的正式金鑰。
     </p>
     <label for="tokenInput">football-data.org API Token</label>
     <input id="tokenInput" type="text" placeholder="貼上你的 API Token">
@@ -338,9 +338,13 @@
     if (diffH < 24) return `${diffH} 小時前`;
     return `${Math.round(diffH/24)} 天前`;
   }
+  // football-data.org 免費方案只允許瀏覽器從 localhost 直接呼叫，
+  // 正式網域（如 GitHub Pages）會被 CORS 擋下，因此透過 corsproxy.io 中繼請求。
+  const CORS_PROXY = 'https://corsproxy.io/?url=';
   async function fdFetch(path){
     if (!state.token) throw new Error('NO_TOKEN');
-    const res = await fetch(FD_BASE + path, { headers: { 'X-Auth-Token': state.token } });
+    const target = FD_BASE + path;
+    const res = await fetch(CORS_PROXY + encodeURIComponent(target), { headers: { 'X-Auth-Token': state.token } });
     if (!res.ok) {
       if (res.status === 429) throw new Error('RATE_LIMIT');
       if (res.status === 403 || res.status === 401) throw new Error('BAD_TOKEN');
